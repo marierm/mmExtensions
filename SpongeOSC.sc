@@ -436,15 +436,35 @@ SpongeOSC : AbstractSponge {
 }
 
 SpongeFeather : AbstractSponge {
+	// source can be:
+	// - a NetAddr: the sponge's fixed address (port 50502);
+	// - a String: the sponge's MAC address, or its end (e.g. "B7F6", as in
+	//   the sponge's setup network name "sponge-B7F6"). The sponge is found
+	//   when it broadcasts /sponge/hello;
+	// - nil: use the first sponge that says hello and isn't used by another
+	//   SpongeFeather.
+	// Data is only accepted from the sponge's address, once it is known.
+	// Once the sponge's address is known, /sponge/subscribe is sent to it every
+	// second so it keeps sending its data here (firmware protocol version 1).
 	var <oscPath, <oscFunc, <source, <port, envir;
+	var <mac, <wantedMac, helloFunc, subscriber, held = false;
 	*new { arg oscPath, source, port, envir;
 		^super.newOSC.init(oscPath, source, port, envir);
+	}
+
+	*normalizeMac { |mac|
+		^mac.asString.toUpper.reject(_ == $:);
 	}
 
 	init {|path, src, prt, envr|
 		oscPath = path ? "/sponge";
 		// oscDefName = defName ? \sponge;
-		source = src;
+		src.isString.if({
+			wantedMac = this.class.normalizeMac(src);
+			source = nil;
+		},{
+			source = src;
+		});
 		port = prt ? 50501;
 		envir = envr;
 		values = Int16Array.newClear(9);
@@ -465,9 +485,19 @@ SpongeFeather : AbstractSponge {
 		ShutDown.add({this.close});
 
 		this.class.sponges.add(this);
+
+		source.isNil.if({
+			helloFunc = OSCFunc({ |msg, time, addr|
+				this.prHello(msg[1].asString.toUpper, addr);
+			}, "/sponge/hello", recvPort: port);
+		},{
+			this.prSubscribe;
+		});
 	}
 
 	createOSCfunc { |envir|
+		// While the sponge's address is unknown, don't accept data from others.
+		source.isNil.if({ ^this });
 		oscFunc = OSCFunc({|msg, time, src|
 			// First, 6 acceleromter axis
 			// convert to 1.5g, 10 bits.
@@ -488,7 +518,46 @@ SpongeFeather : AbstractSponge {
 		}.inEnvir(envir), oscPath, srcID: source, recvPort:port);
 	}
 
+	prHello { |helloMac, addr|
+		var matches = wantedMac.notNil.if({
+			this.class.normalizeMac(helloMac).endsWith(wantedMac)
+		},{
+			// Any sponge: keep the one we have, or take one nobody else uses.
+			(mac == helloMac) or: {
+				mac.isNil and: {
+					this.class.sponges.every({ |sponge|
+						(sponge === this)
+						or: { sponge.respondsTo(\mac).not }
+						or: { sponge.mac != helloMac }
+					})
+				}
+			}
+		});
+		(matches and: { source.isNil or: { source.ip != addr.ip } }).if({
+			mac = helloMac;
+			source = NetAddr(addr.ip, 50502);
+			"Sponge % found at %.".format(mac, addr.ip).postln;
+			held.not.if({
+				oscFunc.free;
+				this.createOSCfunc(envir);
+			});
+			this.prSubscribe;
+		});
+	}
+
+	prSubscribe {
+		subscriber.isNil.if({
+			subscriber = Routine({
+				loop {
+					source.sendMsg("/sponge/subscribe", port);
+					1.wait;
+				}
+			}).play(SystemClock);
+		});
+	}
+
 	hold_ { |bool=true|
+		held = bool;
 		bool.if({
 			oscFunc.free;
 		},{
@@ -497,6 +566,13 @@ SpongeFeather : AbstractSponge {
 	}
 
 	close {
+		helloFunc.free;
+		helloFunc = nil;
+		subscriber.notNil.if({
+			subscriber.stop;
+			subscriber = nil;
+			source.sendMsg("/sponge/unsubscribe");
+		});
 		oscFunc.free;
 		this.class.sponges.remove(this);
 	}
