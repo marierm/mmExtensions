@@ -44,6 +44,29 @@ Interpolator() is the interpolation system used by PresetInterpolator().  It
 does not do much: it simply outputs weights.
 
 
+The sponge (SpongeFeather)
+==========================
+
+SpongeFeather receives the data of a WiFi sponge (Feather M0 firmware,
+protocol version 1). The sponge is found on the network; no IP is needed:
+
+    // The sponge whose MAC address ends with B7F6 (its setup network is
+    // called "sponge-B7F6"). A full MAC address works too.
+    ~sponge = SpongeFeather("/sponge", "B7F6");
+    // A fixed address:
+    ~sponge = SpongeFeather("/sponge", NetAddr("192.168.1.78", 50502));
+    // The first sponge found that no other SpongeFeather uses:
+    ~sponge = SpongeFeather("/sponge");
+
+    SpongeDiscovery.list;  // post the sponges waiting for a computer
+
+The sponge broadcasts `/sponge/hello <mac> <version>` to port 50501 until a
+computer sends it `/sponge/subscribe <port>` (port 50502). SpongeFeather
+repeats the subscribe every second; the sponge then sends its `/sponge` data
+to that computer only, and says hello again 3 seconds after the subscribes
+stop (or after `/sponge/unsubscribe`, sent by `close`).
+
+
 How to use it
 =============
 
