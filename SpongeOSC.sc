@@ -498,7 +498,7 @@ SpongeFeather : AbstractSponge {
 
 	close {
 		oscFunc.free;
-		this.class.sponges.add(this);
+		this.class.sponges.remove(this);
 	}
 
 	free {
