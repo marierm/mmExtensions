@@ -9,19 +9,26 @@ PresetInterpolator and the Sponge.
 Installation
 ============
 
-These sc files go inside your SuperCollider Extensions directory:
+From SuperCollider, install it as a quark. This also installs its
+dependencies:
 
-~/share/SuperCollider/Extensions/	    	                 (Linux)
-~/Library/Application\ Support/SuperCollider/Extensions/	 (Mac OSX)
+    Quarks.install("https://github.com/marierm/mmExtensions");
+
+or, from a local clone:
+
+    Quarks.install("/path/to/mmExtensions");
+
+Then recompile the class library.
 
 
 Dependencies
 ============
 
-- SenseWorld DataNetwork Quark (by Marije Baalman)
-- wslib Quark (by Wouter Snoei)
-- ddwGUIEnhancements
-- crucial library
+Declared in `mmExtensions.quark`, installed automatically by `Quarks.install`:
+
+- MathLib
+- wslib
+- ddwCommon
 
 
 Description
