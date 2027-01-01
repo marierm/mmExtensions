@@ -1,0 +1,12 @@
+(
+	name: "mmExtensions",
+	summary: "PresetInterpolator, the sponge controller and related classes.",
+	author: "Martin Marier",
+	url: "https://github.com/marierm/mmExtensions",
+	license: "GPL-3.0",
+	dependencies: [
+		"MathLib",   // wmean, stdDev
+		"wslib",     // Color:hue, Color:hue_
+		"ddwCommon"  // Object:isSymbol
+	]
+)
